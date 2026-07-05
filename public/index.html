@@ -127,11 +127,46 @@
       margin: 6px 2px 0;
       font-variant-numeric: tabular-nums;
     }
+    .examples { margin-top: 16px; }
+    .examples-label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      margin-bottom: 8px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: .9rem;
+      font-weight: 600;
+      padding: 10px 14px;
+      min-height: 40px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, transform .06s;
+    }
+    .chip:hover { background: var(--teal-tint); border-color: var(--teal); }
+    .chip:active { transform: scale(.96); }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 18px;
+    }
     .submit {
       appearance: none;
       border: 0;
-      width: 100%;
-      margin-top: 18px;
       background: var(--teal);
       color: #fff;
       font: inherit;
@@ -145,6 +180,22 @@
     .submit:hover { background: var(--teal-press); }
     .submit:active { transform: scale(.98); }
     .submit[disabled] { opacity: .6; cursor: default; }
+    .clear {
+      appearance: none;
+      border: 2px solid var(--line);
+      background: transparent;
+      color: var(--ink-soft);
+      font: inherit;
+      font-weight: 600;
+      font-size: 1rem;
+      min-height: 56px;
+      padding: 0 20px;
+      border-radius: var(--radius-inner);
+      cursor: pointer;
+      transition: background .15s, border-color .15s, transform .06s;
+    }
+    .clear:hover { background: var(--teal-tint); border-color: var(--teal); color: var(--teal); }
+    .clear:active { transform: scale(.98); }
     .result {
       margin-top: 22px;
       border-radius: var(--radius);
@@ -248,7 +299,20 @@
         placeholder="e.g. A call came saying the SIM will be blocked, and they are asking papa to read out the OTP that arrived by SMS."></textarea>
       <p class="count"><span id="count">0</span> / 1000</p>
 
-      <button type="button" class="submit" id="submit">Explain this screen</button>
+      <div class="examples">
+        <span class="examples-label">Try an example</span>
+        <div class="chips">
+          <button type="button" class="chip" data-lang="hi" data-text="A call came saying the SIM card will be blocked today, and the caller is asking papa to read out the OTP that just arrived by SMS.">🔴 Caller asking for OTP</button>
+          <button type="button" class="chip" data-lang="hi" data-text="She is logging into her own bank app on her new phone herself, and the app is asking her to enter the OTP that just came by SMS.">✅ Logging in myself</button>
+          <button type="button" class="chip" data-lang="hi" data-text="The phone screen suddenly shows a red warning saying virus detected, telling her to download a cleaner app right now, with a big green download button.">⚠️ Virus warning popup</button>
+          <button type="button" class="chip" data-lang="mr" data-text="Aai paid the electricity bill on Google Pay, the screen says payment failed, but a bank SMS came saying 620 rupees were deducted.">💸 Payment failed</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="submit" id="submit">Explain this screen</button>
+        <button type="button" class="clear" id="clear">Clear</button>
+      </div>
 
       <div class="error" id="error" hidden role="alert"></div>
     </main>
@@ -265,6 +329,7 @@
 
     <footer>
       Every explanation is generated through <a href="https://meshapi.ai" target="_blank" rel="noopener">Mesh API</a>. Built for the Bharat track.
+      <br>Built by <a href="https://kazani.pages.dev" target="_blank" rel="noopener">kazani</a>.
     </footer>
   </div>
 
@@ -276,7 +341,7 @@
     let lang = "hi";
 
     const el = (id) => document.getElementById(id);
-    const desc = el("desc"), countEl = el("count"), submit = el("submit");
+    const desc = el("desc"), countEl = el("count"), submit = el("submit"), clearBtn = el("clear");
     const result = el("result"), explanation = el("explanation"), resultLang = el("result-lang");
     const errorBox = el("error"), playBtn = el("play");
 
@@ -290,6 +355,24 @@
     el("lang-mr").addEventListener("click", () => setLang("mr"));
 
     desc.addEventListener("input", () => { countEl.textContent = desc.value.length; });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        desc.value = chip.dataset.text;
+        countEl.textContent = desc.value.length;
+        setLang(chip.dataset.lang);
+        desc.focus();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      desc.value = "";
+      countEl.textContent = "0";
+      errorBox.hidden = true;
+      result.hidden = true;
+      resetPlayButton();
+      desc.focus();
+    });
 
     function showError(msg) {
       errorBox.textContent = msg;
