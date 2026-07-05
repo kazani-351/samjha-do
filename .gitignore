@@ -1,0 +1,14 @@
+# Secrets — the Mesh API key must never be committed
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.mcp.json
+*.key
+*.pem
+
+# Tooling
+node_modules/
+.wrangler/
+.DS_Store

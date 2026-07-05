@@ -1,0 +1,8 @@
+name = "samjha-do"
+main = "worker.js"
+compatibility_date = "2026-07-04"
+
+# MESH_API_KEY is a secret (wrangler secret put MESH_API_KEY), never a var here.
+
+[assets]
+directory = "./public"
