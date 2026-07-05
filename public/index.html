@@ -257,8 +257,9 @@
       <div class="result-head"><span class="dot"></span><span id="result-lang">Explanation</span></div>
       <p class="explanation" id="explanation"></p>
       <button type="button" class="play" id="play" hidden>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-        <span>Play aloud · सुनें</span>
+        <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="stop-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><path d="M6 6h12v12H6z"/></svg>
+        <span id="play-label">Play aloud · सुनें</span>
       </button>
     </section>
 
@@ -269,6 +270,9 @@
 
   <script>
     const LANG_NAMES = { hi: "हिन्दी", mr: "मराठी" };
+    // Local static preview has no Worker behind it — talk to the live API.
+    const API = ["localhost", "127.0.0.1"].includes(location.hostname)
+      ? "https://samjha-do.kazani.workers.dev" : "";
     let lang = "hi";
 
     const el = (id) => document.getElementById(id);
@@ -307,7 +311,7 @@
       playBtn.hidden = true;
 
       try {
-        const res = await fetch("/api/explain", {
+        const res = await fetch(API + "/api/explain", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ description, language: lang }),
@@ -322,8 +326,10 @@
         resultLang.textContent = LANG_NAMES[data.language] || "Explanation";
         explanation.textContent = data.explanation;
         explanation.lang = data.language;
+        currentResult = { text: data.explanation, lang: data.language };
+        resetPlayButton();
         result.hidden = false;
-        playBtn.hidden = false; // audio wired Day 4
+        playBtn.hidden = false;
         result.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch {
         showError("No internet connection. Please check and try again.");
@@ -336,6 +342,55 @@
     submit.addEventListener("click", explain);
     desc.addEventListener("keydown", (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") explain();
+    });
+
+    // --- Speak the explanation aloud (audio generated via Mesh TTS) ---
+    let currentResult = null;
+    let playState = "idle";
+    const player = new Audio();
+    const playIcon = el("play-icon"), stopIcon = el("stop-icon"), playLabel = el("play-label");
+
+    function setPlayState(state) {
+      playState = state;
+      // hidden is a no-op on SVG elements — control display directly
+      playIcon.style.display = state === "idle" ? "" : "none";
+      stopIcon.style.display = state === "idle" ? "none" : "";
+      playLabel.textContent =
+        state === "loading" ? "Loading… · तैयार हो रहा है" :
+        state === "playing" ? "Stop · रोकें" :
+        "Play aloud · सुनें";
+    }
+    function resetPlayButton() {
+      player.pause();
+      player.removeAttribute("src");
+      setPlayState("idle");
+    }
+
+    playBtn.addEventListener("click", () => {
+      if (!currentResult) return;
+      // Anything but idle -> treat the tap as stop.
+      if (playState !== "idle") { resetPlayButton(); return; }
+
+      const params = new URLSearchParams({
+        text: currentResult.text,
+        language: currentResult.lang,
+      });
+      // src + play() stay inside the tap gesture — required on iOS Safari.
+      player.src = API + "/api/speak?" + params.toString();
+      setPlayState("loading");
+      player.play().catch((err) => {
+        if (err && err.name === "AbortError") return; // user tapped stop while loading
+        resetPlayButton();
+        showError("Could not play the audio. Please try again.");
+      });
+    });
+
+    player.addEventListener("playing", () => setPlayState("playing"));
+    player.addEventListener("ended", resetPlayButton);
+    player.addEventListener("error", () => {
+      if (!player.getAttribute("src")) return; // ignore errors from clearing src
+      resetPlayButton();
+      showError("Could not play the audio. Please try again.");
     });
   </script>
 </body>

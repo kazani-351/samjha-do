@@ -4,6 +4,7 @@
 
 const MESH_BASE = "https://api.meshapi.ai/v1";
 const EXPLAIN_MODEL = "openai/gpt-4o-mini";
+const TTS_MODEL = "sarvam/bulbul:v3";
 
 const LANGUAGES = {
   hi: "Hindi (हिन्दी)",
@@ -31,8 +32,27 @@ Rules:
 - Keep it under 110 words. It will be spoken aloud, so: no headings, no bullet points, no symbols, no English preamble — output ONLY the explanation in ${LANGUAGES[language]}.`;
 }
 
+// Permissive CORS on the API: it is public and keyless, and this lets the
+// static local preview (the only dev loop possible on this machine) call the
+// deployed Worker directly.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
 export default {
   async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: CORS });
+    }
+    const resp = await handleApi(request, env);
+    for (const [k, v] of Object.entries(CORS)) resp.headers.set(k, v);
+    return resp;
+  },
+};
+
+async function handleApi(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
@@ -91,6 +111,50 @@ export default {
       return Response.json({ explanation, language });
     }
 
+    // Speak an explanation aloud. GET so the frontend can set it as an
+    // <audio> src directly — play() stays inside the tap gesture, which is
+    // what iOS Safari requires. Also proxied through Mesh (TTS = Sarvam).
+    if (url.pathname === "/api/speak" && request.method === "GET") {
+      const text = (url.searchParams.get("text") || "").trim();
+      const language = url.searchParams.get("language") === "mr" ? "mr" : "hi";
+
+      if (!text) {
+        return Response.json({ error: "empty_text" }, { status: 400 });
+      }
+      if (text.length > 1200) {
+        return Response.json({ error: "text_too_long", max: 1200 }, { status: 400 });
+      }
+
+      const res = await fetch(`${MESH_BASE}/audio/speech`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.MESH_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: TTS_MODEL,
+          input: text,
+          stream: false,
+          response_format: "wav_22050",
+          target_language_code: language === "mr" ? "mr-IN" : "hi-IN",
+        }),
+      });
+
+      if (!res.ok) {
+        return Response.json(
+          { error: "mesh_tts_error", status: res.status, detail: await res.text() },
+          { status: 502 }
+        );
+      }
+
+      return new Response(res.body, {
+        headers: {
+          "Content-Type": res.headers.get("Content-Type") || "audio/wav",
+          "Cache-Control": "private, max-age=3600",
+        },
+      });
+    }
+
     // Day 1: hardcoded prompt through Mesh to confirm the round trip.
     if (url.pathname === "/api/test" && request.method === "POST") {
       const res = await fetch(`${MESH_BASE}/chat/completions`, {
@@ -122,5 +186,4 @@ export default {
     }
 
     return new Response("Not found", { status: 404 });
-  },
-};
+}

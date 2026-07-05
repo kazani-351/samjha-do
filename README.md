@@ -16,7 +16,9 @@ Every AI call routes through [Mesh API](https://developers.meshapi.ai)
   [worker.js](worker.js). The Cloudflare Worker holds the Mesh key as a secret
   and proxies the call; the key never reaches the browser.
 - **Speech** — `POST /v1/audio/speech` (Sarvam `bulbul:v3`, Hindi/Marathi),
-  also proxied by the Worker. (Wired up on Day 4 of the build.)
+  also proxied by the Worker as `GET /api/speak`. The frontend sets it as the
+  audio element's `src` directly so playback starts inside the tap gesture
+  (required on iOS Safari).
 
 ## Run locally
 
