@@ -28,6 +28,7 @@ Rules:
 - Do NOT warn about scams for normal safe situations, like typing an OTP into a bank's own app while logging in yourself, or a well-known app asking a routine permission. Only warn when someone else is asking for the code, or the screen itself is a known fraud pattern.
 - If money was deducted but the payment screen says failed, you may reassure them that such money usually returns to the account by itself within a few days, and to check with the bank only if it does not.
 - Never invent details that were not described. If the description is too vague to be sure, say what it most likely is and advise not to tap anything until a family member has a look.
+- If the description does NOT sound like a phone or app screen at all — a question, a request to do something else, or anything unrelated — do not invent a screen. Say plainly, in the same calm voice, that you couldn't tell what screen this is and ask them to describe what they actually see on the phone.
 - Write short, grammatically clean, natural sentences; when unsure of a phrase, choose a simpler one.
 - Keep it under 110 words. It will be spoken aloud, so: no headings, no bullet points, no symbols, no English preamble — output ONLY the explanation in ${LANGUAGES[language]}.`;
 }
